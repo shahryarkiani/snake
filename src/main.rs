@@ -9,7 +9,12 @@ use windows::{
             GetDC, HBITMAP, InvalidateRect, PAINTSTRUCT, RGBQUAD, SRCCOPY, StretchDIBits,
         },
         System::LibraryLoader::GetModuleHandleW,
-        UI::{Input::KeyboardAndMouse::{VIRTUAL_KEY, VK_DOWN, VK_LEFT, VK_RIGHT, VK_UP}, WindowsAndMessaging::*},
+        UI::{
+            Input::KeyboardAndMouse::{
+                VIRTUAL_KEY, VK_A, VK_D, VK_DOWN, VK_LEFT, VK_RIGHT, VK_S, VK_UP, VK_W,
+            },
+            WindowsAndMessaging::*,
+        },
     },
     core::*,
 };
@@ -58,7 +63,6 @@ fn process_messages() -> bool {
     while unsafe { PeekMessageW(&mut msg as *mut MSG, None, 0, 0, PM_REMOVE).as_bool() } {
         match msg.message {
             WM_QUIT => {
-                println!("WM_QUIT");
                 return false;
             }
             _ => unsafe {
@@ -91,6 +95,8 @@ fn draw_game(game: &SnakeGame, pixels: &mut [u8]) {
     for &pos in game.snake_queue() {
         set_pixel(pixels, (128, 0, 128), pos, game.width() * 4);
     }
+
+    set_pixel(pixels, (255, 0, 0), game.fruit_pos(), game.width() * 4);
 }
 
 fn game_loop(hwnd: &HWND, game: &mut SnakeGame, pixels: &mut [u8]) {
@@ -106,7 +112,7 @@ fn game_loop(hwnd: &HWND, game: &mut SnakeGame, pixels: &mut [u8]) {
 
         unsafe { InvalidateRect(*hwnd, None, false) };
 
-        std::thread::sleep(time::Duration::from_millis(31));
+        std::thread::sleep(time::Duration::from_millis(40));
     }
 }
 
@@ -118,9 +124,8 @@ fn run_game(hwnd: &HWND) {
     unsafe {
         FRAMEBUFFER.bitmap_info.bmiHeader.biWidth = width;
         FRAMEBUFFER.bitmap_info.bmiHeader.biHeight = height;
-        
-        FRAMEBUFFER.hbitmap = 
-        CreateDIBSection(
+
+        FRAMEBUFFER.hbitmap = CreateDIBSection(
             GetDC(*hwnd),
             &raw const FRAMEBUFFER.bitmap_info,
             DIB_RGB_COLORS,
@@ -131,8 +136,9 @@ fn run_game(hwnd: &HWND) {
         .expect("Couldn't create bitmap")
     };
 
-    let pixels: &mut [u8] =
-        unsafe { std::slice::from_raw_parts_mut(FRAMEBUFFER.pixels_raw, (width * height * 4) as usize) };
+    let pixels: &mut [u8] = unsafe {
+        std::slice::from_raw_parts_mut(FRAMEBUFFER.pixels_raw, (width * height * 4) as usize)
+    };
 
     game_loop(hwnd, &mut game, pixels);
 }
@@ -178,10 +184,10 @@ extern "system" fn wndproc(window: HWND, message: u32, wparam: WPARAM, lparam: L
             WM_KEYDOWN => {
                 let keycode = VIRTUAL_KEY(wparam.0 as u16);
                 match keycode {
-                    VK_UP => INPUT_DIR = Direction::UP,
-                    VK_DOWN => INPUT_DIR = Direction::DOWN,
-                    VK_LEFT => INPUT_DIR = Direction::LEFT,
-                    VK_RIGHT => INPUT_DIR = Direction::RIGHT,
+                    VK_UP | VK_W => INPUT_DIR = Direction::UP,
+                    VK_DOWN | VK_S => INPUT_DIR = Direction::DOWN,
+                    VK_LEFT | VK_A => INPUT_DIR = Direction::LEFT,
+                    VK_RIGHT | VK_D => INPUT_DIR = Direction::RIGHT,
                     _ => {}
                 }
                 LRESULT(0)
